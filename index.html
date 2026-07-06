@@ -1,0 +1,2023 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Low-Magic Injury Tracker</title>
+  <style>
+    :root {
+      --bg: #14110d;
+      --panel: #211a13;
+      --panel-2: #2a2117;
+      --ink: #f1e3c8;
+      --muted: #b9a990;
+      --line: #4b3826;
+      --accent: #b7793b;
+      --accent-2: #6b1f1f;
+      --good: #76915d;
+      --warn: #c69c4c;
+      --bad: #a94438;
+      --chip: #35291d;
+      --shadow: rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: Georgia, 'Times New Roman', serif;
+      background:
+        radial-gradient(circle at top left, rgba(183,121,59,.22), transparent 32rem),
+        radial-gradient(circle at bottom right, rgba(107,31,31,.28), transparent 35rem),
+        linear-gradient(135deg, #0f0d0a, var(--bg));
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: .65rem .9rem;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+
+    button:hover { transform: translateY(-1px); border-color: var(--accent); }
+    button:active { transform: translateY(0); }
+    button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: .5; cursor: not-allowed; }
+    button:disabled:hover { transform: none; border-color: var(--line); }
+    button.primary { background: var(--accent); color: #1a1008; border-color: var(--accent); font-weight: 700; }
+    button.danger { border-color: rgba(169,68,56,.7); color: #ffd6cf; }
+    button.small { padding: .45rem .65rem; font-size: .86rem; }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      background: rgba(12,10,8,.68);
+      color: var(--ink);
+      padding: .7rem .8rem;
+      outline-color: var(--accent);
+    }
+
+    textarea { min-height: 5.25rem; resize: vertical; }
+    label { display: grid; gap: .35rem; }
+    label span, .muted { color: var(--muted); font-size: .92rem; }
+
+    .app {
+      width: min(1180px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 1.3rem 0 2rem;
+    }
+
+    .hero {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr;
+      align-items: end;
+      border: 1px solid var(--line);
+      background:
+        linear-gradient(135deg, rgba(183,121,59,.13), rgba(107,31,31,.14)),
+        rgba(33,26,19,.78);
+      box-shadow: 0 20px 50px var(--shadow);
+      border-radius: 1.5rem;
+      padding: 1.1rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
+      background-size: 34px 34px;
+      pointer-events: none;
+    }
+
+    .hero > * { position: relative; }
+    h1 { margin: 0; font-size: clamp(2rem, 4vw, 3.4rem); letter-spacing: .02em; }
+    h2 { margin: 0 0 .8rem; font-size: 1.25rem; }
+    h3 { margin: 0; font-size: 1.05rem; }
+    p { line-height: 1.5; }
+
+    .hero-topline {
+      display: inline-flex;
+      width: fit-content;
+      gap: .45rem;
+      align-items: center;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: .35rem .65rem;
+      background: rgba(0,0,0,.18);
+    }
+
+    .grid { display: grid; gap: 1rem; }
+    .grid.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .grid.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .grid.four { grid-template-columns: repeat(4, minmax(0,1fr)); }
+    .grid.six { grid-template-columns: repeat(6, minmax(0,1fr)); }
+
+    .section {
+      border: 1px solid var(--line);
+      background: rgba(33,26,19,.8);
+      border-radius: 1.25rem;
+      padding: 1rem;
+      box-shadow: 0 12px 34px rgba(0,0,0,.2);
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      background: rgba(42,33,23,.76);
+      border-radius: 1rem;
+      padding: .9rem;
+    }
+
+    .metric .value {
+      display: block;
+      font-size: 2rem;
+      line-height: 1.1;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin: 1rem 0;
+    }
+
+    .tab.active {
+      background: var(--accent);
+      color: #1a1008;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    .view { display: none; }
+    .view.active { display: grid; gap: 1rem; }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .8rem;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      gap: .35rem;
+      align-items: center;
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: .28rem .55rem;
+      font-size: .85rem;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: .65rem;
+      height: .65rem;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+    }
+
+    .dot.pc { background: var(--accent); }
+    .dot.npc { background: var(--warn); }
+    .dot.pet { background: var(--good); }
+    .dot.minor { background: var(--good); }
+    .dot.moderate { background: var(--warn); }
+    .dot.serious, .dot.grievous, .dot.permanent { background: var(--bad); }
+
+    .roster-card, .injury-card {
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(42,33,23,.88), rgba(28,22,16,.9));
+      border-radius: 1.1rem;
+      padding: .95rem;
+    }
+
+    .roster-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(183,121,59,.2);
+    }
+
+    .card-actions {
+      display: flex;
+      gap: .45rem;
+      flex-wrap: wrap;
+      margin-top: .75rem;
+    }
+
+    .progress {
+      height: 10px;
+      border: 1px solid rgba(255,255,255,.06);
+      background: rgba(0,0,0,.35);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: .35rem;
+    }
+
+    .bar {
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--accent-2), var(--accent));
+    }
+
+    .notice {
+      border: 1px solid rgba(183,121,59,.5);
+      background: rgba(183,121,59,.11);
+      border-radius: 1rem;
+      padding: .8rem;
+      color: #f6dfb8;
+    }
+
+    .empty {
+      border: 1px dashed var(--line);
+      border-radius: 1rem;
+      padding: 1rem;
+      color: var(--muted);
+      background: rgba(0,0,0,.12);
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 640px; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: .75rem .55rem; vertical-align: top; }
+    th { color: var(--muted); font-weight: 400; }
+
+    .footer {
+      margin-top: 1.2rem;
+      color: var(--muted);
+      font-size: .92rem;
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      background: rgba(8,6,4,.74);
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-dialog {
+      width: min(920px, 100%);
+      max-height: calc(100vh - 2rem);
+      overflow: auto;
+      border: 1px solid var(--line);
+      background:
+        radial-gradient(circle at top left, rgba(183,121,59,.16), transparent 24rem),
+        linear-gradient(180deg, rgba(42,33,23,.98), rgba(20,17,13,.98));
+      border-radius: 1.35rem;
+      padding: 1rem;
+      box-shadow: 0 24px 70px rgba(0,0,0,.55);
+    }
+
+    .action-preview {
+      border: 1px solid rgba(183,121,59,.45);
+      background: rgba(183,121,59,.1);
+      border-radius: .95rem;
+      padding: .75rem;
+      color: #f6dfb8;
+    }
+
+    .history-list {
+      display: grid;
+      gap: .35rem;
+      margin-top: .75rem;
+      padding-top: .75rem;
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+
+    .history-item {
+      border-left: 3px solid var(--accent);
+      padding-left: .55rem;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      border: 1px solid rgba(118,145,93,.55);
+      background: rgba(118,145,93,.12);
+      color: #dce9c8;
+      border-radius: 999px;
+      padding: .35rem .6rem;
+      font-size: .88rem;
+      width: fit-content;
+    }
+
+    .live-pill.offline {
+      border-color: rgba(198,156,76,.6);
+      background: rgba(198,156,76,.12);
+      color: #f6dfb8;
+    }
+
+    @media (min-width: 860px) {
+      .hero { grid-template-columns: 1.25fr .75fr; padding: 1.4rem; }
+    }
+
+    @media (max-width: 760px) {
+      .grid.two, .grid.three, .grid.four, .grid.six { grid-template-columns: 1fr; }
+      .app { width: min(100% - 1rem, 1180px); }
+      .row { align-items: stretch; }
+      .row > * { width: 100%; }
+      button { width: 100%; }
+      .card-actions button { width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="hero">
+      <div>
+        <div class="hero-topline"><span class="dot"></span><span>Low-magic campaign tool</span></div>
+        <h1>Wound Ledger</h1>
+        <p class="muted">Track lingering injuries, field treatment, campaign-day healing, NPC wounds, and the party mule that absolutely should not have been standing there.</p>
+      </div>
+      <div class="grid two">
+        <label>
+          <span>Live campaign code</span>
+          <input id="campaignCode" placeholder="ERDRIC">
+        </label>
+        <label>
+          <span>Mode</span>
+          <select id="accessMode">
+            <option value="dm">Owner / DM mode</option>
+            <option value="player">Player mode</option>
+          </select>
+        </label>
+        <label>
+          <span>Player view</span>
+          <select id="playerViewTarget">
+            <option value="__all">All characters</option>
+          </select>
+        </label>
+        <label>
+          <span>Campaign name</span>
+          <input id="campaignName" placeholder="Arimat: Ash & Iron">
+        </label>
+        <label>
+          <span>Campaign day</span>
+          <input id="campaignDay" type="number" min="1" value="1">
+        </label>
+        <div class="row" style="grid-column: 1 / -1;">
+          <button type="button" id="connectBtn" class="primary">Join live campaign</button>
+          <span id="liveStatus" class="live-pill offline"><span class="dot"></span>Not connected</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="grid four" style="margin: 1rem 0;" aria-live="polite">
+      <div class="metric"><span class="muted">PC slots</span><span class="value"><span id="metricPcs">0</span>/6</span></div>
+      <div class="metric"><span class="muted">NPCs / pets</span><span class="value" id="metricNpcsPets">0</span></div>
+      <div class="metric"><span class="muted">Active wounds</span><span class="value" id="metricActive">0</span></div>
+      <div class="metric"><span class="muted">Untreated</span><span class="value" id="metricUntreated">0</span></div>
+    </section>
+
+    <nav class="tabs" aria-label="Main views">
+      <button type="button" class="tab active" data-view="boardView">Injury Board</button>
+      <button type="button" class="tab" data-view="rosterView">Roster</button>
+      <button type="button" class="tab" data-view="accessView">Access</button>
+      <button type="button" class="tab" data-view="newInjuryView">Add Injury</button>
+      <button type="button" class="tab" data-view="shareView">Save / Share</button>
+    </nav>
+
+    <section id="boardView" class="view active">
+      <div class="section">
+        <div class="row">
+          <div>
+            <h2>Party injury board</h2>
+            <div class="muted" id="saveStatus">Autosave ready.</div>
+          </div>
+          <div class="row">
+            <label style="min-width: 180px;">
+              <span>Filter</span>
+              <select id="boardFilter">
+                <option value="active">Active only</option>
+                <option value="all">All injuries</option>
+                <option value="pc">PCs</option>
+                <option value="npc">NPCs</option>
+                <option value="pet">Pets</option>
+                <option value="untreated">Untreated</option>
+                <option value="serious">Serious+</option>
+                <option value="resolved">Resolved</option>
+              </select>
+            </label>
+            <label style="min-width: 190px;">
+              <span>Search</span>
+              <input id="searchBox" placeholder="Name, wound, effect...">
+            </label>
+            <label style="min-width: 170px;">
+              <span>Advance days</span>
+              <div class="row" style="gap:.4rem; flex-wrap: nowrap;">
+                <input id="advanceDays" type="number" min="1" value="1" style="width: 80px;">
+                <button type="button" id="advanceBtn">Apply</button>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div id="injuryBoard" class="grid"></div>
+    </section>
+
+    <section id="rosterView" class="view">
+      <div class="section grid">
+        <div class="row">
+          <div>
+            <h2>Roster</h2>
+            <p class="muted" style="margin:.25rem 0 0;">Add up to six PCs. NPCs and pets are unlimited.</p>
+          </div>
+          <button type="button" id="blankPartyBtn">Add 6 blank PC slots</button>
+        </div>
+        <div class="grid four">
+          <label>
+            <span>Name</span>
+            <input id="entityName" placeholder="Erdric">
+          </label>
+          <label>
+            <span>Kind</span>
+            <select id="entityKind">
+              <option>PC</option>
+              <option>NPC</option>
+              <option>Pet</option>
+            </select>
+          </label>
+          <label>
+            <span>Player / owner note</span>
+            <input id="entityOwner" placeholder="Brenton, DM, party">
+          </label>
+          <label>
+            <span>Role / note</span>
+            <input id="entityRole" placeholder="Whispers Bard, guide, horse">
+          </label>
+        </div>
+        <div class="row">
+          <div class="row">
+            <button type="button" id="addEntityBtn" class="primary">Add roster member</button>
+            <button type="button" id="cancelEntityEditBtn" class="hidden">Cancel edit</button>
+          </div>
+          <button type="button" id="exampleBtn">Load example low-magic party</button>
+        </div>
+        <div id="rosterMessage" class="muted" aria-live="polite"></div>
+      </div>
+      <div id="rosterCards" class="grid three"></div>
+    </section>
+
+    <section id="accessView" class="view">
+      <div class="section grid">
+        <div class="row">
+          <div>
+            <h2>Access & share links</h2>
+            <p class="muted" style="margin:.25rem 0 0;">Owner / DM mode controls the document, roster, access links, imports, and resets. Player mode can use the wound tools freely and view one character or the whole party.</p>
+          </div>
+          <button type="button" id="makeInviteTextBtn">Generate share notes</button>
+        </div>
+        <div class="notice">Current setup: Owner / DM mode manages document-level controls. Player mode can add and update injuries, treat wounds, resolve wounds, and use the character filter, but cannot change access, sharing, roster setup, imports, resets, or campaign settings.</div>
+        <div id="accessPlayerSummary" class="notice"></div>
+      </div>
+
+      <div class="section grid">
+        <div class="row">
+          <div>
+            <h2>Player view links</h2>
+            <p class="muted" style="margin:.25rem 0 0;">Send the all-party link to everyone, or send character-specific links so the page opens already filtered to that character.</p>
+          </div>
+        </div>
+        <div id="accessList" class="grid"></div>
+      </div>
+
+      <div class="section grid">
+        <h2>Share notes</h2>
+        <p class="muted" style="margin:.25rem 0 0;">Generate this after your roster is set. Players can still switch between their character and all characters after opening the link.</p>
+        <textarea id="inviteText" placeholder="Share notes will appear here."></textarea>
+      </div>
+    </section>
+
+    <section id="newInjuryView" class="view">
+      <div class="section grid">
+        <h2>Add injury</h2>
+        <div class="grid three">
+          <label>
+            <span>Target</span>
+            <select id="injuryTarget"></select>
+          </label>
+          <label>
+            <span>Injury name</span>
+            <input id="injuryName" placeholder="Cracked ribs, fever, torn paw...">
+          </label>
+          <label>
+            <span>Severity</span>
+            <select id="injurySeverity">
+              <option>Minor</option>
+              <option>Moderate</option>
+              <option>Serious</option>
+              <option>Grievous</option>
+              <option>Permanent</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid four">
+          <label>
+            <span>Duration type</span>
+            <select id="injuryDuration">
+              <option>Short-term</option>
+              <option>Long-term</option>
+              <option>Permanent</option>
+            </select>
+          </label>
+          <label>
+            <span>Body / location</span>
+            <select id="injuryLocation">
+              <option>Head</option>
+              <option>Eye</option>
+              <option>Arm</option>
+              <option>Hand</option>
+              <option>Torso</option>
+              <option>Leg</option>
+              <option>Foot</option>
+              <option>Mind</option>
+              <option>Whole Body</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>
+            <span>Cause / damage type</span>
+            <select id="injuryCause">
+              <option>Unknown</option>
+              <option>Bludgeoning</option>
+              <option>Slashing</option>
+              <option>Piercing</option>
+              <option>Fire</option>
+              <option>Cold</option>
+              <option>Poison / Disease</option>
+              <option>Psychic / Fear</option>
+              <option>Exposure / Exhaustion</option>
+              <option>Fall / Crushing</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label>
+            <span>Days to heal</span>
+            <input id="injuryDays" type="number" min="0" value="3">
+          </label>
+        </div>
+        <div class="grid two">
+          <label>
+            <span>Mechanical effect</span>
+            <textarea id="injuryEffect" placeholder="Speed -10 ft; disadvantage on Athletics; loses 1 Hit Die until treated..."></textarea>
+          </label>
+          <label>
+            <span>Treatment / story notes</span>
+            <textarea id="injuryNotes" placeholder="Needs stitches, clean bandages, a sawbones, city rest, rare ritual..."></textarea>
+          </label>
+        </div>
+        <div class="row">
+          <label style="display:flex; align-items:center; gap:.55rem; width:fit-content;">
+            <input id="injuryTreated" type="checkbox" style="width:auto;">
+            <span>Already treated</span>
+          </label>
+          <button type="button" id="addInjuryBtn" class="primary">Add injury</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="shareView" class="view">
+      <div class="section grid">
+        <h2>Save / load</h2>
+        <div class="notice">This live version syncs through Firebase Realtime Database. Owner / DM mode manages document-level controls. Player mode can use the wound tracker and filter to one character or all characters.</div>
+        <div class="row">
+          <button type="button" id="downloadBtn" class="primary">Download save file</button>
+          <label style="width: min(100%, 360px);">
+            <span>Load save file</span>
+            <input id="fileInput" type="file" accept="application/json,.json">
+          </label>
+          <button type="button" id="resetBtn" class="danger">Reset browser save</button>
+        </div>
+        <div class="grid two">
+          <label>
+            <span>Manual JSON save box</span>
+            <textarea id="jsonBox" placeholder="Exported JSON appears here, or paste JSON to import."></textarea>
+          </label>
+          <label>
+            <span>Party share link / code</span>
+            <textarea id="shareBox" placeholder="Generate a share link or paste a share code/link from another party member."></textarea>
+          </label>
+        </div>
+        <div class="row">
+          <div class="row">
+            <button type="button" id="exportJsonBtn">Export JSON to box</button>
+            <button type="button" id="importJsonBtn">Import JSON from box</button>
+          </div>
+          <div class="row">
+            <button type="button" id="makeLiveLinkBtn">Generate live campaign link</button>
+            <button type="button" id="makeShareBtn">Generate snapshot link</button>
+            <button type="button" id="loadShareBtn">Load snapshot code/link</button>
+          </div>
+        </div>
+        <div class="muted" id="shareMessage" aria-live="polite"></div>
+      </div>
+      <div class="section">
+        <h2>Party sharing options</h2>
+        <div class="grid three">
+          <div class="notice"><strong>Live link:</strong><br>Use Generate live campaign link and send that to the party.</div>
+          <div class="notice"><strong>Backup:</strong><br>Download JSON before major edits or at the end of each session.</div>
+          <div class="notice"><strong>Rules:</strong><br>Owner / DM mode manages access, sharing, roster setup, imports, resets, and campaign settings. Player mode can edit wounds and use the tracker during play.</div>
+        </div>
+      </div>
+    </section>
+
+
+    <section id="careModal" class="modal-backdrop hidden" aria-hidden="true">
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="careModalTitle">
+        <div class="row">
+          <div>
+            <h2 id="careModalTitle">Wound care</h2>
+            <div id="careModalSubtitle" class="muted">Choose care or stress for this injury.</div>
+          </div>
+          <button type="button" id="closeCareModalBtn">Close</button>
+        </div>
+
+        <div class="grid two" style="margin-top: 1rem; align-items:start;">
+          <div class="section grid" style="box-shadow:none;">
+            <div>
+              <h2>Apply care</h2>
+              <p class="muted" style="margin:.25rem 0 0;">Rest environment plus one medical treatment knocks days off the remaining recovery window.</p>
+            </div>
+            <div class="grid two">
+              <label>
+                <span>Rest environment</span>
+                <select id="careRestType">
+                  <option value="none">No rest</option>
+                  <option value="camping">Camping / field rest (-0.5 per day)</option>
+                  <option value="inn">Inn rest (-1 per day)</option>
+                  <option value="facility">Treatment facility (-2 per day)</option>
+                </select>
+              </label>
+              <label>
+                <span>Days spent resting</span>
+                <input id="careRestDays" type="number" min="0" step="0.5" value="1">
+              </label>
+            </div>
+            <label>
+              <span>Medical treatment</span>
+              <select id="careTreatment">
+                <option value="none">No treatment</option>
+                <option value="bind">Bind wound (-0.5)</option>
+                <option value="clean">Clean wound (-1)</option>
+                <option value="stitch">Stitch wound (-2)</option>
+                <option value="poultice">Poultice / salve (-1)</option>
+                <option value="splint">Splint / brace (-2)</option>
+                <option value="setbone">Set bone / joint (-3)</option>
+                <option value="surgery">Surgery (-4)</option>
+                <option value="magic">Rare magical aid (-5)</option>
+              </select>
+            </label>
+            <label>
+              <span>Care note</span>
+              <textarea id="careNote" placeholder="Cleaned with spirits, stitched by a barber-surgeon, rested two days at the inn..."></textarea>
+            </label>
+            <div id="carePreview" class="action-preview">Care preview appears here.</div>
+            <button type="button" id="applyCareBtn" class="primary">Apply care</button>
+          </div>
+
+          <div class="section grid" style="box-shadow:none;">
+            <div>
+              <h2>Stress / worsen injury</h2>
+              <p class="muted" style="margin:.25rem 0 0;">Use this when travel, combat, bad conditions, or complications extend recovery.</p>
+            </div>
+            <label>
+              <span>Worsen cause</span>
+              <select id="stressReason">
+                <option value="combat">Fought while injured (+1)</option>
+                <option value="hardhit">Took a hard hit / reopened wound (+2)</option>
+                <option value="travel">Forced march / rough travel (+1)</option>
+                <option value="conditions">Poor conditions (+1)</option>
+                <option value="ignored">Ignored treatment (+1)</option>
+                <option value="complication">Infection / complication (+3)</option>
+              </select>
+            </label>
+            <label style="display:flex; align-items:center; gap:.55rem; width:fit-content;">
+              <input id="stressSeverityBump" type="checkbox" style="width:auto;">
+              <span>Increase severity too (+2 days)</span>
+            </label>
+            <label>
+              <span>Stress note</span>
+              <textarea id="stressNote" placeholder="Fought through the pain, marched in cold rain, wound reopened, fever set in..."></textarea>
+            </label>
+            <div id="stressPreview" class="action-preview">Stress preview appears here.</div>
+            <button type="button" id="applyStressBtn" class="danger">Apply stress</button>
+          </div>
+        </div>
+
+        <div class="section" style="margin-top: 1rem; box-shadow:none;">
+          <h2>Working recovery table</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Type</th><th>Option</th><th>Days changed</th><th>Notes</th></tr></thead>
+              <tbody>
+                <tr><td>Rest</td><td>Camping</td><td>-0.5/day</td><td>Slow field recovery.</td></tr>
+                <tr><td>Rest</td><td>Inn</td><td>-1/day</td><td>Safe bed, food, warmth.</td></tr>
+                <tr><td>Rest</td><td>Treatment facility</td><td>-2/day</td><td>Doctor, infirmary, temple ward, or proper care room.</td></tr>
+                <tr><td>Treatment</td><td>Bind / clean / stitch / poultice</td><td>-0.5 to -2</td><td>Basic wound care and low-magic medicine.</td></tr>
+                <tr><td>Treatment</td><td>Splint / set bone / surgery / rare magic</td><td>-2 to -5</td><td>Major interventions for serious or grievous injuries.</td></tr>
+                <tr><td>Stress</td><td>Combat, hard hit, travel, conditions, infection</td><td>+1 to +3</td><td>Extends the recovery window and marks the injury worsened.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer">Wound Ledger live-syncs through Firebase when connected. JSON export is still your safety backup.</p>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+    import { getDatabase, ref, onValue, set, off } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBmFLoTB3MmDjQVDFmnGpGvdlW6RQPb3W0",
+      authDomain: "d-d-injury-tracker.firebaseapp.com",
+      databaseURL: "https://d-d-injury-tracker-default-rtdb.firebaseio.com/",
+      projectId: "d-d-injury-tracker",
+      storageBucket: "d-d-injury-tracker.firebasestorage.app",
+      messagingSenderId: "826415334450",
+      appId: "1:826415334450:web:028c1229d52a59cb4a282b",
+      measurementId: "G-P9W5S58R7Z"
+    };
+
+    const STORAGE_KEY = 'lowMagicWoundLedger.v1';
+    const CAMPAIGN_KEY = 'lowMagicWoundLedger.campaignCode';
+    const MODE_KEY = 'lowMagicWoundLedger.accessMode';
+    const VIEW_KEY = 'lowMagicWoundLedger.playerViewTarget';
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    const defaultState = () => ({
+      campaignName: '',
+      campaignDay: 1,
+      entities: [],
+      injuries: []
+    });
+
+    let state = defaultState();
+    let selectedEntityId = null;
+    let editingEntityId = null;
+    let connectedCampaignId = '';
+    let campaignRef = null;
+    let applyingRemote = false;
+    let activeCareInjuryId = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    const refs = {
+      campaignCode: $('campaignCode'),
+      accessMode: $('accessMode'),
+      playerViewTarget: $('playerViewTarget'),
+      connectBtn: $('connectBtn'),
+      liveStatus: $('liveStatus'),
+      campaignName: $('campaignName'),
+      campaignDay: $('campaignDay'),
+      metricPcs: $('metricPcs'),
+      metricNpcsPets: $('metricNpcsPets'),
+      metricActive: $('metricActive'),
+      metricUntreated: $('metricUntreated'),
+      saveStatus: $('saveStatus'),
+      rosterCards: $('rosterCards'),
+      rosterMessage: $('rosterMessage'),
+      entityName: $('entityName'),
+      entityKind: $('entityKind'),
+      entityOwner: $('entityOwner'),
+      entityRole: $('entityRole'),
+      injuryTarget: $('injuryTarget'),
+      injuryBoard: $('injuryBoard'),
+      boardFilter: $('boardFilter'),
+      searchBox: $('searchBox'),
+      advanceDays: $('advanceDays'),
+      jsonBox: $('jsonBox'),
+      shareBox: $('shareBox'),
+      shareMessage: $('shareMessage'),
+      accessList: $('accessList'),
+      accessPlayerSummary: $('accessPlayerSummary'),
+      inviteText: $('inviteText')
+    };
+
+
+
+    const REST_OPTIONS = {
+      none: { label: 'No rest', perDay: 0 },
+      camping: { label: 'Camping / field rest', perDay: 0.5 },
+      inn: { label: 'Inn rest', perDay: 1 },
+      facility: { label: 'Treatment facility', perDay: 2 }
+    };
+
+    const TREATMENT_OPTIONS = {
+      none: { label: 'No treatment', days: 0, marksTreated: false },
+      bind: { label: 'Bind wound', days: 0.5, marksTreated: true },
+      clean: { label: 'Clean wound', days: 1, marksTreated: true },
+      stitch: { label: 'Stitch wound', days: 2, marksTreated: true },
+      poultice: { label: 'Poultice / salve', days: 1, marksTreated: true },
+      splint: { label: 'Splint / brace', days: 2, marksTreated: true },
+      setbone: { label: 'Set bone / joint', days: 3, marksTreated: true },
+      surgery: { label: 'Surgery', days: 4, marksTreated: true },
+      magic: { label: 'Rare magical aid', days: 5, marksTreated: true }
+    };
+
+    const STRESS_OPTIONS = {
+      combat: { label: 'Fought while injured', days: 1 },
+      hardhit: { label: 'Took a hard hit / reopened wound', days: 2 },
+      travel: { label: 'Forced march / rough travel', days: 1 },
+      conditions: { label: 'Poor conditions', days: 1 },
+      ignored: { label: 'Ignored treatment', days: 1 },
+      complication: { label: 'Infection / complication', days: 3 }
+    };
+
+    function uid(prefix) {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    function sanitizeCampaignId(value) {
+      const cleaned = String(value || 'ERDRIC')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48);
+      return cleaned || 'ERDRIC';
+    }
+
+    function getCampaignFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      return sanitizeCampaignId(params.get('campaign') || localStorage.getItem(CAMPAIGN_KEY) || 'ERDRIC');
+    }
+
+    function getAccessModeFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const mode = String(params.get('mode') || '').toLowerCase();
+      return ['dm', 'player'].includes(mode) ? mode : '';
+    }
+
+    function getPlayerViewFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      return String(params.get('character') || '').trim();
+    }
+
+    function accessMode() {
+      return refs.accessMode.value || 'dm';
+    }
+
+    function isDmMode() {
+      return accessMode() === 'dm';
+    }
+
+    function isPlayerMode() {
+      return accessMode() === 'player';
+    }
+
+    function isViewerMode() {
+      return false;
+    }
+
+    function canEditEntity(entityOrId) {
+      // Player mode is allowed to use the wound tracker freely.
+      // Owner / DM mode is only required for document-level controls.
+      return true;
+    }
+
+    function hasEditableEntities() {
+      return state.entities.length > 0;
+    }
+
+    function selectedPlayerViewId() {
+      return refs.playerViewTarget ? refs.playerViewTarget.value || '__all' : '__all';
+    }
+
+    function explainModeBlock(entity) {
+      if (isPlayerMode()) return 'Player mode can edit wounds, but this document-level action is owner-only.';
+      return 'This action is not available.';
+    }
+
+    function blockedIfNotDm() {
+      if (isDmMode()) return false;
+      const message = 'Only Owner / DM mode can change document-level settings, roster setup, access links, imports, resets, or the campaign day.';
+      refs.shareMessage.textContent = message;
+      refs.saveStatus.textContent = message;
+      return true;
+    }
+
+    function blockedIfCannotEditEntity(entityId) {
+      const entity = getEntity(entityId);
+      if (canEditEntity(entity)) return false;
+      const message = explainModeBlock(entity);
+      refs.shareMessage.textContent = message;
+      refs.saveStatus.textContent = message;
+      return true;
+    }
+
+    function severityRank(severity) {
+      return { Minor: 1, Moderate: 2, Serious: 3, Grievous: 4, Permanent: 5 }[severity] || 1;
+    }
+
+    function isPermanent(injury) {
+      return injury.duration === 'Permanent' || injury.severity === 'Permanent';
+    }
+
+    function isActive(injury) {
+      return injury.status !== 'Resolved';
+    }
+
+    function getEntity(id) {
+      return state.entities.find(entity => entity.id === id);
+    }
+
+    function getInjuriesFor(entityId) {
+      return state.injuries.filter(injury => injury.entityId === entityId);
+    }
+
+    function getActiveInjuriesFor(entityId) {
+      return getInjuriesFor(entityId).filter(isActive);
+    }
+
+    function normalizeState(input) {
+      const next = defaultState();
+      if (!input || typeof input !== 'object') return next;
+      next.campaignName = String(input.campaignName || '');
+      next.campaignDay = Math.max(1, Number(input.campaignDay) || 1);
+      next.entities = Array.isArray(input.entities) ? input.entities.map(entity => ({
+        id: entity.id || uid('entity'),
+        name: String(entity.name || 'Unnamed'),
+        kind: ['PC', 'NPC', 'Pet'].includes(entity.kind) ? entity.kind : 'NPC',
+        owner: String(entity.owner || ''),
+        role: String(entity.role || '')
+      })) : [];
+      const entityIds = new Set(next.entities.map(entity => entity.id));
+      next.injuries = Array.isArray(input.injuries) ? input.injuries
+        .filter(injury => entityIds.has(injury.entityId))
+        .map(injury => ({
+          id: injury.id || uid('injury'),
+          entityId: injury.entityId,
+          name: String(injury.name || 'Unnamed injury'),
+          severity: ['Minor', 'Moderate', 'Serious', 'Grievous', 'Permanent'].includes(injury.severity) ? injury.severity : 'Minor',
+          duration: ['Short-term', 'Long-term', 'Permanent'].includes(injury.duration) ? injury.duration : 'Short-term',
+          location: String(injury.location || 'Other'),
+          cause: String(injury.cause || 'Unknown'),
+          daysToHeal: Math.max(0, Number(injury.daysToHeal) || 0),
+          daysElapsed: Math.max(0, Number(injury.daysElapsed) || 0),
+          effect: String(injury.effect || 'No mechanical effect recorded.'),
+          notes: String(injury.notes || ''),
+          treated: Boolean(injury.treated),
+          status: ['Untreated', 'Treated', 'Healing', 'Worsened', 'Resolved'].includes(injury.status) ? injury.status : 'Untreated',
+          createdDay: Math.max(1, Number(injury.createdDay) || next.campaignDay),
+          history: Array.isArray(injury.history) ? injury.history.map(entry => ({
+            day: Math.max(1, Number(entry.day) || next.campaignDay),
+            type: ['care', 'stress', 'status', 'rest'].includes(entry.type) ? entry.type : 'status',
+            label: String(entry.label || 'Ledger note'),
+            delta: Number(entry.delta) || 0,
+            note: String(entry.note || '')
+          })).slice(-20) : []
+        })) : [];
+      next.injuries.forEach(injury => {
+        if (injury.daysElapsed > injury.daysToHeal && !isPermanent(injury)) injury.daysElapsed = injury.daysToHeal;
+      });
+      return next;
+    }
+
+    function loadLocalBackup() {
+      const hash = window.location.hash || '';
+      if (hash.startsWith('#woundLedger=')) {
+        try {
+          state = decodeShare(hash.replace('#woundLedger=', ''));
+          refs.saveStatus.textContent = 'Loaded snapshot from URL. Click Join live campaign to publish or sync it.';
+          return;
+        } catch (error) {
+          console.warn(error);
+        }
+      }
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        state = saved ? normalizeState(JSON.parse(saved)) : defaultState();
+      } catch (error) {
+        state = defaultState();
+      }
+    }
+
+    function setConnectionStatus(text, connected = true) {
+      refs.liveStatus.classList.toggle('offline', !connected);
+      refs.liveStatus.innerHTML = `<span class="dot"></span>${escapeHtml(text)}`;
+    }
+
+    function setStatus(message) {
+      refs.saveStatus.textContent = `${message} ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    }
+
+    function updateHeaderFields() {
+      refs.campaignName.value = state.campaignName;
+      refs.campaignDay.value = state.campaignDay;
+    }
+
+    function persist(message = 'Saved.') {
+      if (applyingRemote) return;
+      state = normalizeState(state);
+      updateHeaderFields();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+      if (!campaignRef) {
+        setStatus(`${message} Local backup saved, but live sync is not connected.`);
+        return;
+      }
+      set(campaignRef, state)
+        .then(() => setStatus(`${message} Live synced to ${connectedCampaignId}.`))
+        .catch((error) => {
+          console.error(error);
+          setConnectionStatus('Sync error', false);
+          setStatus('Could not write to Firebase. Check Realtime Database rules.');
+        });
+    }
+
+    function connectCampaign(rawCode) {
+      if (campaignRef) off(campaignRef);
+      const code = sanitizeCampaignId(rawCode);
+      connectedCampaignId = code;
+      refs.campaignCode.value = code;
+      localStorage.setItem(CAMPAIGN_KEY, code);
+      campaignRef = ref(db, `campaigns/${code}/state`);
+      setConnectionStatus(`Connecting to ${code}...`, false);
+      setStatus('Connecting to live database.');
+
+      onValue(campaignRef, (snapshot) => {
+        applyingRemote = true;
+        const remoteState = snapshot.val();
+        if (remoteState) {
+          state = normalizeState(remoteState);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          updateHeaderFields();
+          setConnectionStatus(`Live: ${code}`, true);
+          setStatus(`Live synced from ${code}.`);
+          render();
+        } else {
+          setConnectionStatus(`Live: ${code}`, true);
+          setStatus(`No data yet for ${code}. Creating a shared ledger.`);
+          applyingRemote = false;
+          persist('Created shared ledger.');
+          return;
+        }
+        applyingRemote = false;
+      }, (error) => {
+        applyingRemote = false;
+        console.error(error);
+        setConnectionStatus('Connection failed', false);
+        setStatus('Firebase connection failed. Check the database URL and rules.');
+      });
+    }
+
+    function setView(viewId) {
+      document.querySelectorAll('.tab').forEach(button => button.classList.toggle('active', button.dataset.view === viewId));
+      document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id === viewId));
+      applyAccessMode();
+    }
+
+    function render() {
+      renderMetrics();
+      renderPlayerViewOptions();
+      renderTargets();
+      renderRoster();
+      renderAccess();
+      renderBoard();
+      applyAccessMode();
+    }
+
+    function applyAccessMode() {
+      const ownerMode = isDmMode();
+      const alwaysAllowedIds = new Set([
+        'campaignCode', 'accessMode', 'playerViewTarget', 'connectBtn', 'boardFilter', 'searchBox'
+      ]);
+      const ownerOnlyIds = new Set([
+        'campaignName', 'campaignDay', 'advanceDays', 'advanceBtn',
+        'entityName', 'entityKind', 'entityOwner', 'entityRole', 'addEntityBtn', 'cancelEntityEditBtn', 'blankPartyBtn', 'exampleBtn',
+        'makeInviteTextBtn', 'downloadBtn', 'fileInput', 'resetBtn', 'jsonBox', 'shareBox',
+        'exportJsonBtn', 'importJsonBtn', 'makeLiveLinkBtn', 'makeShareBtn', 'loadShareBtn'
+      ]);
+
+      document.querySelectorAll('button, input, select, textarea').forEach(control => {
+        if (control.classList.contains('tab')) return;
+        if (alwaysAllowedIds.has(control.id)) {
+          control.disabled = false;
+          return;
+        }
+        if (ownerOnlyIds.has(control.id)) {
+          control.disabled = !ownerMode;
+          return;
+        }
+        // Wound tools remain available in Player mode.
+        control.disabled = false;
+      });
+    }
+
+    function renderMetrics() {
+      const pcCount = state.entities.filter(entity => entity.kind === 'PC').length;
+      const npcsPets = state.entities.filter(entity => entity.kind !== 'PC').length;
+      const active = state.injuries.filter(isActive).length;
+      const untreated = state.injuries.filter(injury => isActive(injury) && !injury.treated).length;
+      refs.metricPcs.textContent = pcCount;
+      refs.metricNpcsPets.textContent = npcsPets;
+      refs.metricActive.textContent = active;
+      refs.metricUntreated.textContent = untreated;
+    }
+
+    function renderPlayerViewOptions() {
+      if (!refs.playerViewTarget) return;
+      const previous = refs.playerViewTarget.value || refs.playerViewTarget.dataset.initialValue || localStorage.getItem(VIEW_KEY) || getPlayerViewFromUrl() || '__all';
+      refs.playerViewTarget.innerHTML = '';
+      const allOption = document.createElement('option');
+      allOption.value = '__all';
+      allOption.textContent = 'All characters';
+      refs.playerViewTarget.appendChild(allOption);
+      state.entities.forEach(entity => {
+        const option = document.createElement('option');
+        option.value = entity.id;
+        option.textContent = `${entity.name} (${entity.kind})`;
+        refs.playerViewTarget.appendChild(option);
+      });
+      const valid = previous === '__all' || state.entities.some(entity => entity.id === previous);
+      refs.playerViewTarget.value = valid ? previous : '__all';
+    }
+
+    function renderTargets() {
+      refs.injuryTarget.innerHTML = '';
+      if (!state.entities.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'Add someone to the roster first';
+        refs.injuryTarget.appendChild(option);
+        return;
+      }
+
+      const eligible = state.entities.slice();
+
+      if (!eligible.length) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'No roster members available';
+        refs.injuryTarget.appendChild(option);
+        return;
+      }
+
+      eligible.forEach(entity => {
+        const option = document.createElement('option');
+        option.value = entity.id;
+        option.textContent = `${entity.name} (${entity.kind}${entity.owner ? ' · ' + entity.owner : ''})`;
+        refs.injuryTarget.appendChild(option);
+      });
+      if (selectedEntityId && eligible.some(entity => entity.id === selectedEntityId)) refs.injuryTarget.value = selectedEntityId;
+    }
+
+    function renderRoster() {
+      refs.rosterCards.innerHTML = '';
+      const addBtn = $('addEntityBtn');
+      const cancelBtn = $('cancelEntityEditBtn');
+      if (addBtn) addBtn.textContent = editingEntityId ? 'Save roster member' : 'Add roster member';
+      if (cancelBtn) cancelBtn.classList.toggle('hidden', !editingEntityId);
+
+      if (!state.entities.length) {
+        refs.rosterCards.innerHTML = '<div class="empty">No roster yet. Start with six PC slots or add named PCs, NPCs, and pets.</div>';
+        return;
+      }
+      state.entities.forEach(entity => {
+        const injuries = getInjuriesFor(entity.id);
+        const active = injuries.filter(isActive).length;
+        const serious = injuries.filter(injury => isActive(injury) && severityRank(injury.severity) >= 3).length;
+        const canEdit = canEditEntity(entity);
+        const dmOnly = isDmMode();
+        const assignmentNote = isPlayerMode() && selectedPlayerViewId() === entity.id ? '<span class="pill">Current player view</span>' : '';
+        const card = document.createElement('article');
+        card.className = `roster-card ${selectedEntityId === entity.id ? 'selected' : ''}`;
+        card.innerHTML = `
+          <div class="row">
+            <div>
+              <h3>${escapeHtml(entity.name)}</h3>
+              <div class="muted">${escapeHtml(entity.owner || 'No owner')} · ${escapeHtml(entity.role || 'No role')}</div>
+            </div>
+            <span class="pill"><span class="dot ${entity.kind.toLowerCase()}"></span>${escapeHtml(entity.kind)}</span>
+          </div>
+          <div class="row" style="margin-top:.75rem; justify-content:flex-start;">
+            <span class="pill">${active} active</span>
+            <span class="pill">${serious} serious+</span>
+            <span class="pill">${injuries.length} total</span>
+            ${assignmentNote}
+          </div>
+          <div class="card-actions">
+            <button type="button" class="small" data-entity-action="select" data-id="${entity.id}">Select</button>
+            <button type="button" class="small" data-entity-action="edit" data-id="${entity.id}" ${dmOnly ? '' : 'disabled'}>Edit</button>
+            <button type="button" class="small" data-entity-action="injure" data-id="${entity.id}" ${canEdit ? '' : 'disabled'}>Add injury</button>
+            <button type="button" class="small danger" data-entity-action="delete" data-id="${entity.id}" ${dmOnly ? '' : 'disabled'}>Remove</button>
+          </div>
+        `;
+        refs.rosterCards.appendChild(card);
+      });
+    }
+
+    function baseLiveUrl() {
+      return window.location.href.split('#')[0].split('?')[0];
+    }
+
+    function playerViewLink(entityId) {
+      const code = sanitizeCampaignId(refs.campaignCode.value || connectedCampaignId);
+      const url = new URL(baseLiveUrl());
+      url.searchParams.set('campaign', code);
+      url.searchParams.set('mode', 'player');
+      if (entityId && entityId !== '__all') url.searchParams.set('character', entityId);
+      return url.toString();
+    }
+
+    function renderAccess() {
+      if (!refs.accessList || !refs.accessPlayerSummary || !refs.inviteText) return;
+
+      const code = sanitizeCampaignId(refs.campaignCode.value || connectedCampaignId);
+      refs.accessPlayerSummary.innerHTML = isDmMode()
+        ? `<strong>Owner / DM:</strong> You can manage roster setup, access/share links, imports, resets, campaign settings, and all wounds for campaign <strong>${escapeHtml(code)}</strong>.`
+        : '<strong>Player mode:</strong> You can use the wound tracker and update injuries. Use the Player view dropdown to switch between one character and the full party board.';
+
+      refs.accessList.innerHTML = '';
+      const allCard = document.createElement('article');
+      allCard.className = 'roster-card';
+      allCard.innerHTML = `
+        <div class="row">
+          <div>
+            <h3>All characters</h3>
+            <div class="muted">Player mode link that opens the full party board.</div>
+          </div>
+          <span class="pill">Player view</span>
+        </div>
+        <label style="margin-top:.75rem;">
+          <span>Share link</span>
+          <input readonly value="${escapeHtml(playerViewLink('__all'))}">
+        </label>
+      `;
+      refs.accessList.appendChild(allCard);
+
+      if (!state.entities.length) {
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'No roster members yet. Add PCs, NPCs, or pets from the Roster tab first.';
+        refs.accessList.appendChild(empty);
+        return;
+      }
+
+      state.entities.forEach(entity => {
+        const active = getActiveInjuriesFor(entity.id).length;
+        const row = document.createElement('article');
+        row.className = 'roster-card';
+        row.innerHTML = `
+          <div class="row">
+            <div>
+              <h3>${escapeHtml(entity.name)} <span class="pill"><span class="dot ${entity.kind.toLowerCase()}"></span>${escapeHtml(entity.kind)}</span></h3>
+              <div class="muted">${escapeHtml(entity.owner || 'No player note')} · ${escapeHtml(entity.role || 'No role')} · ${active} active injury${active === 1 ? '' : 'ies'}</div>
+            </div>
+          </div>
+          <label style="margin-top:.75rem;">
+            <span>Character-specific player link</span>
+            <input readonly value="${escapeHtml(playerViewLink(entity.id))}">
+          </label>
+        `;
+        refs.accessList.appendChild(row);
+      });
+    }
+
+    function saveAccessAssignments() {
+      refs.shareMessage.textContent = 'Access is now handled through DM/editor mode and player view links. No assignment save is needed.';
+    }
+
+    function makeInviteNotes() {
+      const code = sanitizeCampaignId(refs.campaignCode.value || connectedCampaignId);
+      const campaignUrl = new URL(baseLiveUrl());
+      campaignUrl.searchParams.set('campaign', code);
+      campaignUrl.searchParams.set('mode', 'dm');
+      const playerAllUrl = playerViewLink('__all');
+      const lines = [
+        `Wound Ledger campaign: ${state.campaignName || code}`,
+        `Campaign code: ${code}`,
+        '',
+        `Owner/DM document-control link: ${campaignUrl.toString()}`,
+        `Player table-use link: ${playerAllUrl}`,
+        '',
+        'Player instructions:',
+        '1. Open the player link.',
+        '2. Use the Player view dropdown to choose your character or All characters.',
+        '3. Player mode can update wounds and use the tracker, but Owner / DM mode controls roster setup, access, and document settings.',
+        ''
+      ];
+      if (state.entities.length) {
+        lines.push('Character-specific player links:');
+        state.entities.forEach(entity => {
+          lines.push(`${entity.name} (${entity.kind}) — ${playerViewLink(entity.id)}`);
+        });
+      } else {
+        lines.push('No character links yet. Add roster members first.');
+      }
+      refs.inviteText.value = lines.join('\n');
+      refs.shareMessage.textContent = 'Share notes generated.';
+    }
+
+    function injuryProgress(injury) {
+      if (injury.status === 'Resolved') return 100;
+      if (isPermanent(injury)) return 0;
+      if (injury.daysToHeal <= 0) return 100;
+      return Math.min(100, Math.round((injury.daysElapsed / injury.daysToHeal) * 100));
+    }
+
+    function remainingText(injury) {
+      if (injury.status === 'Resolved') return 'Resolved';
+      if (isPermanent(injury)) return 'Permanent until story treatment';
+      const left = Math.max(0, injury.daysToHeal - injury.daysElapsed);
+      return `${left} day${left === 1 ? '' : 's'} left`;
+    }
+
+    function matchesSearch(entity, injury, search) {
+      if (!search) return true;
+      const haystack = [entity.name, entity.kind, entity.owner, entity.role, injury.name, injury.severity, injury.duration, injury.location, injury.cause, injury.effect, injury.notes, injury.status].join(' ').toLowerCase();
+      return haystack.includes(search.toLowerCase());
+    }
+
+    function visibleInjuries(entity) {
+      const filter = refs.boardFilter.value;
+      const search = refs.searchBox.value.trim();
+      return getInjuriesFor(entity.id).filter(injury => {
+        if (!matchesSearch(entity, injury, search)) return false;
+        if (filter === 'active') return isActive(injury);
+        if (filter === 'pc') return entity.kind === 'PC' && isActive(injury);
+        if (filter === 'npc') return entity.kind === 'NPC' && isActive(injury);
+        if (filter === 'pet') return entity.kind === 'Pet' && isActive(injury);
+        if (filter === 'untreated') return isActive(injury) && !injury.treated;
+        if (filter === 'serious') return isActive(injury) && severityRank(injury.severity) >= 3;
+        if (filter === 'resolved') return injury.status === 'Resolved';
+        return true;
+      }).sort((a, b) => {
+        if (isActive(a) !== isActive(b)) return isActive(a) ? -1 : 1;
+        return severityRank(b.severity) - severityRank(a.severity);
+      });
+    }
+
+    function entityVisibleByFilter(entity) {
+      const playerView = selectedPlayerViewId();
+      if (isPlayerMode() && playerView !== '__all' && entity.id !== playerView) return false;
+      const filter = refs.boardFilter.value;
+      if (filter === 'pc') return entity.kind === 'PC';
+      if (filter === 'npc') return entity.kind === 'NPC';
+      if (filter === 'pet') return entity.kind === 'Pet';
+      return true;
+    }
+
+    function renderBoard() {
+      refs.injuryBoard.innerHTML = '';
+      if (!state.entities.length) {
+        refs.injuryBoard.innerHTML = '<div class="empty">No roster yet. Add your party first, then the wounds can begin.</div>';
+        return;
+      }
+
+      let renderedAny = false;
+      state.entities.filter(entityVisibleByFilter).forEach(entity => {
+        const injuries = visibleInjuries(entity);
+        const shouldShowEmpty = (refs.boardFilter.value === 'all' && !refs.searchBox.value.trim()) || (isPlayerMode() && selectedPlayerViewId() === entity.id);
+        if (!injuries.length && !shouldShowEmpty) return;
+
+        renderedAny = true;
+        const section = document.createElement('section');
+        section.className = 'section grid';
+        const active = getActiveInjuriesFor(entity.id).length;
+        section.innerHTML = `
+          <div class="row">
+            <div>
+              <h2>${escapeHtml(entity.name)} <span class="pill"><span class="dot ${entity.kind.toLowerCase()}"></span>${escapeHtml(entity.kind)}</span></h2>
+              <div class="muted">${escapeHtml(entity.owner || 'No owner')} · ${escapeHtml(entity.role || 'No role')} · ${active} active</div>
+            </div>
+            <button type="button" class="small" data-quick-injure="${entity.id}" ${canEditEntity(entity) ? '' : 'disabled'}>Add injury</button>
+          </div>
+          <div class="injury-list grid"></div>
+        `;
+        const list = section.querySelector('.injury-list');
+        if (!injuries.length) {
+          list.innerHTML = '<div class="empty">No injuries in this view.</div>';
+        } else {
+          injuries.forEach(injury => list.appendChild(renderInjuryCard(injury, entity)));
+        }
+        refs.injuryBoard.appendChild(section);
+      });
+
+      if (!renderedAny) refs.injuryBoard.innerHTML = '<div class="empty">No injuries match the current filters.</div>';
+    }
+
+    function renderInjuryCard(injury, entity) {
+      const progress = injuryProgress(injury);
+      const canEdit = canEditEntity(entity);
+      const disabled = canEdit ? '' : 'disabled';
+      const history = Array.isArray(injury.history) ? injury.history.slice(-4).reverse() : [];
+      const historyHtml = history.length
+        ? `<div class="history-list">${history.map(entry => `
+            <div class="history-item"><strong>Day ${escapeHtml(entry.day)}:</strong> ${escapeHtml(entry.label)} ${entry.delta ? `(${entry.delta > 0 ? '+' : ''}${escapeHtml(entry.delta)} days)` : ''}${entry.note ? ` — ${escapeHtml(entry.note)}` : ''}</div>
+          `).join('')}</div>`
+        : '';
+      const card = document.createElement('article');
+      card.className = 'injury-card';
+      card.innerHTML = `
+        <div class="row">
+          <div>
+            <h3><span class="dot ${injury.severity.toLowerCase()}"></span> ${escapeHtml(injury.name)}</h3>
+            <div class="muted">${escapeHtml(injury.location)} · ${escapeHtml(injury.cause)} · Day ${injury.createdDay}</div>
+          </div>
+          <div class="row" style="justify-content:flex-start;">
+            <span class="pill">${escapeHtml(injury.severity)}</span>
+            <span class="pill">${escapeHtml(injury.duration)}</span>
+            <span class="pill">${escapeHtml(injury.status)}</span>
+          </div>
+        </div>
+        <div style="margin-top:.75rem;">
+          <div class="row"><span class="muted">Healing progress</span><span>${progress}% · ${escapeHtml(remainingText(injury))}</span></div>
+          <div class="progress"><div class="bar" style="width:${progress}%"></div></div>
+        </div>
+        <div class="grid two" style="margin-top:.85rem;">
+          <div><div class="muted">Mechanical effect</div><p style="margin:.2rem 0 0;">${escapeHtml(injury.effect)}</p></div>
+          <div><div class="muted">Treatment / notes</div><p style="margin:.2rem 0 0;">${escapeHtml(injury.notes || 'None recorded.')}</p></div>
+        </div>
+        ${historyHtml}
+        <div class="card-actions">
+          <button type="button" class="small primary" data-injury-action="care" data-id="${injury.id}" ${disabled}>Apply care</button>
+          <button type="button" class="small" data-injury-action="day" data-id="${injury.id}" ${disabled}>+1 day</button>
+          <button type="button" class="small" data-injury-action="stress" data-id="${injury.id}" ${disabled}>Stress injury</button>
+          <button type="button" class="small" data-injury-action="resolve" data-id="${injury.id}" ${disabled}>Resolve</button>
+          <button type="button" class="small" data-injury-action="reopen" data-id="${injury.id}" ${disabled}>Reopen</button>
+          <button type="button" class="small danger" data-injury-action="delete" data-id="${injury.id}" ${disabled}>Delete</button>
+        </div>
+      `;
+      return card;
+    }
+
+    function addEntity() {
+      if (blockedIfNotDm()) return;
+      const kind = refs.entityKind.value;
+      const name = refs.entityName.value.trim() || `${kind} ${state.entities.filter(entity => entity.kind === kind).length + 1}`;
+
+      if (editingEntityId) {
+        const entity = getEntity(editingEntityId);
+        if (!entity) {
+          editingEntityId = null;
+          refs.rosterMessage.textContent = 'Could not find that roster member anymore.';
+          render();
+          return;
+        }
+        const pcCountWithoutThis = state.entities.filter(item => item.kind === 'PC' && item.id !== editingEntityId).length;
+        if (kind === 'PC' && pcCountWithoutThis >= 6) {
+          refs.rosterMessage.textContent = 'You already have six other PCs. Change this to NPC/pet or remove a PC first.';
+          return;
+        }
+        entity.name = name;
+        entity.kind = kind;
+        entity.owner = refs.entityOwner.value.trim();
+        entity.role = refs.entityRole.value.trim();
+        editingEntityId = null;
+        refs.entityName.value = '';
+        refs.entityOwner.value = '';
+        refs.entityRole.value = '';
+        refs.rosterMessage.textContent = `${name} updated.`;
+        persist('Roster assignment updated.');
+        return;
+      }
+
+      const pcCount = state.entities.filter(entity => entity.kind === 'PC').length;
+      if (kind === 'PC' && pcCount >= 6) {
+        refs.rosterMessage.textContent = 'You already have six PCs. Add this as an NPC/pet or remove a PC first.';
+        return;
+      }
+      state.entities.push({
+        id: uid('entity'),
+        name,
+        kind,
+        owner: refs.entityOwner.value.trim(),
+        role: refs.entityRole.value.trim()
+      });
+      refs.entityName.value = '';
+      refs.entityOwner.value = '';
+      refs.entityRole.value = '';
+      refs.rosterMessage.textContent = `${name} added.`;
+      persist('Roster updated.');
+    }
+
+    function addInjury() {
+      const entityId = refs.injuryTarget.value;
+      const entity = getEntity(entityId);
+      if (!entity) {
+        alert('Add a roster member first, or ask the Owner / DM to add one to the roster.');
+        return;
+      }
+      if (blockedIfCannotEditEntity(entityId)) return;
+      const treated = $('injuryTreated').checked;
+      const name = $('injuryName').value.trim() || 'Unnamed injury';
+      state.injuries.push({
+        id: uid('injury'),
+        entityId,
+        name,
+        severity: $('injurySeverity').value,
+        duration: $('injuryDuration').value,
+        location: $('injuryLocation').value,
+        cause: $('injuryCause').value,
+        daysToHeal: Math.max(0, Number($('injuryDays').value) || 0),
+        daysElapsed: 0,
+        effect: $('injuryEffect').value.trim() || 'No mechanical effect recorded.',
+        notes: $('injuryNotes').value.trim(),
+        treated,
+        status: treated ? 'Treated' : 'Untreated',
+        createdDay: Math.max(1, Number(state.campaignDay) || 1),
+        history: treated ? [{
+          day: Math.max(1, Number(state.campaignDay) || 1),
+          type: 'care',
+          label: 'Already treated when recorded',
+          delta: 0,
+          note: ''
+        }] : []
+      });
+      $('injuryName').value = '';
+      $('injuryEffect').value = '';
+      $('injuryNotes').value = '';
+      $('injuryTreated').checked = false;
+      setView('boardView');
+      persist(`${name} added to ${entity.name}.`);
+    }
+
+    function advanceDays(days) {
+      if (blockedIfNotDm()) return;
+      state.campaignDay = Math.max(1, Number(state.campaignDay) || 1) + days;
+      state.injuries.forEach(injury => advanceInjury(injury, days));
+      persist(`${days} day${days === 1 ? '' : 's'} advanced.`);
+    }
+
+    function advanceInjury(injury, days) {
+      if (!isActive(injury) || isPermanent(injury)) return;
+      injury.daysElapsed = Math.min(injury.daysToHeal, injury.daysElapsed + days);
+      if (injury.daysElapsed >= injury.daysToHeal) {
+        injury.status = 'Resolved';
+      } else if (injury.treated) {
+        injury.status = 'Healing';
+      }
+    }
+
+
+
+    function severityBump(severity) {
+      const order = ['Minor', 'Moderate', 'Serious', 'Grievous', 'Permanent'];
+      const index = order.indexOf(severity);
+      if (index < 0) return 'Moderate';
+      return order[Math.min(order.length - 1, index + 1)];
+    }
+
+    function addHistory(injury, entry) {
+      if (!Array.isArray(injury.history)) injury.history = [];
+      injury.history.push({
+        day: Math.max(1, Number(state.campaignDay) || 1),
+        type: entry.type || 'status',
+        label: entry.label || 'Ledger note',
+        delta: Number(entry.delta) || 0,
+        note: entry.note || ''
+      });
+      injury.history = injury.history.slice(-20);
+    }
+
+    function openCareModal(injuryId) {
+      const injury = state.injuries.find(item => item.id === injuryId);
+      if (!injury) return;
+      activeCareInjuryId = injuryId;
+      const entity = getEntity(injury.entityId);
+      $('careModalTitle').textContent = `${injury.name}`;
+      $('careModalSubtitle').textContent = `${entity ? entity.name : 'Unknown'} · ${injury.severity} · ${injury.status} · ${remainingText(injury)}`;
+      $('careRestType').value = 'none';
+      $('careRestDays').value = '1';
+      $('careTreatment').value = 'none';
+      $('careNote').value = '';
+      $('stressReason').value = 'combat';
+      $('stressSeverityBump').checked = false;
+      $('stressNote').value = '';
+      updateCarePreviews();
+      $('careModal').classList.remove('hidden');
+      $('careModal').setAttribute('aria-hidden', 'false');
+    }
+
+    function closeCareModal() {
+      activeCareInjuryId = null;
+      $('careModal').classList.add('hidden');
+      $('careModal').setAttribute('aria-hidden', 'true');
+    }
+
+    function selectedCareInjury() {
+      return state.injuries.find(item => item.id === activeCareInjuryId);
+    }
+
+    function careReductionPreview() {
+      const rest = REST_OPTIONS[$('careRestType').value] || REST_OPTIONS.none;
+      const restDays = Math.max(0, Number($('careRestDays').value) || 0);
+      const treatment = TREATMENT_OPTIONS[$('careTreatment').value] || TREATMENT_OPTIONS.none;
+      const reduction = Number(((rest.perDay * restDays) + treatment.days).toFixed(2));
+      return { rest, restDays, treatment, reduction };
+    }
+
+    function stressIncreasePreview() {
+      const stress = STRESS_OPTIONS[$('stressReason').value] || STRESS_OPTIONS.combat;
+      const bump = $('stressSeverityBump').checked;
+      const increase = stress.days + (bump ? 2 : 0);
+      return { stress, bump, increase };
+    }
+
+    function updateCarePreviews() {
+      const injury = selectedCareInjury();
+      const care = careReductionPreview();
+      const stress = stressIncreasePreview();
+      const remaining = injury && !isPermanent(injury) ? Math.max(0, injury.daysToHeal - injury.daysElapsed) : 0;
+      const afterCare = injury && !isPermanent(injury) ? Math.max(0, Number((remaining - care.reduction).toFixed(2))) : remaining;
+      $('carePreview').textContent = injury && isPermanent(injury)
+        ? `${care.rest.label} + ${care.treatment.label}: logs care, but permanent injuries do not recover normally.`
+        : `${care.rest.label}${care.restDays ? ` for ${care.restDays} day(s)` : ''} + ${care.treatment.label}: -${care.reduction} recovery days. Remaining would go from ${remaining} to ${afterCare}.`;
+      $('stressPreview').textContent = injury && isPermanent(injury)
+        ? `${stress.stress.label}: logs stress, but permanent injuries do not use normal recovery days.${stress.bump ? ' Severity is already capped by permanent injury rules.' : ''}`
+        : `${stress.stress.label}${stress.bump ? ' + severity increase' : ''}: +${stress.increase} recovery days${stress.bump ? ` and severity becomes ${severityBump(injury?.severity || 'Minor')}` : ''}.`;
+    }
+
+    function applyCareToActiveInjury() {
+      const injury = selectedCareInjury();
+      if (!injury) return;
+      if (blockedIfCannotEditEntity(injury.entityId)) return;
+      const { rest, restDays, treatment, reduction } = careReductionPreview();
+      const note = $('careNote').value.trim();
+      const labelParts = [];
+      if (restDays > 0 && rest.perDay > 0) labelParts.push(`${rest.label} for ${restDays} day${restDays === 1 ? '' : 's'}`);
+      if (treatment.days > 0 || treatment.marksTreated) labelParts.push(treatment.label);
+      const label = labelParts.length ? labelParts.join(' + ') : 'Care note added';
+
+      if (treatment.marksTreated) injury.treated = true;
+      if (!isPermanent(injury) && reduction > 0 && injury.status !== 'Resolved') {
+        injury.daysElapsed = Math.min(injury.daysToHeal, Number((injury.daysElapsed + reduction).toFixed(2)));
+        if (injury.daysElapsed >= injury.daysToHeal) {
+          injury.status = 'Resolved';
+        } else if (injury.treated || treatment.marksTreated) {
+          injury.status = 'Healing';
+        }
+      } else if (treatment.marksTreated && injury.status !== 'Resolved') {
+        injury.status = 'Treated';
+      }
+
+      addHistory(injury, { type: 'care', label, delta: isPermanent(injury) ? 0 : -reduction, note });
+      closeCareModal();
+      persist(`${injury.name} care applied.`);
+    }
+
+    function applyStressToActiveInjury() {
+      const injury = selectedCareInjury();
+      if (!injury) return;
+      if (blockedIfCannotEditEntity(injury.entityId)) return;
+      const { stress, bump, increase } = stressIncreasePreview();
+      const note = $('stressNote').value.trim();
+      let label = stress.label;
+
+      if (!isPermanent(injury)) {
+        injury.daysToHeal = Number((injury.daysToHeal + increase).toFixed(2));
+        if (bump) {
+          const before = injury.severity;
+          injury.severity = severityBump(injury.severity);
+          label += `; severity ${before} → ${injury.severity}`;
+        }
+      }
+      injury.status = 'Worsened';
+      addHistory(injury, { type: 'stress', label, delta: isPermanent(injury) ? 0 : increase, note });
+      closeCareModal();
+      persist(`${injury.name} stressed/worsened.`);
+    }
+
+    function handleInjuryAction(action, id) {
+      const injury = state.injuries.find(item => item.id === id);
+      if (!injury) return;
+      if (blockedIfCannotEditEntity(injury.entityId)) return;
+      if (action === 'care') {
+        openCareModal(id);
+        return;
+      }
+      if (action === 'day') {
+        advanceInjury(injury, 1);
+        addHistory(injury, { type: 'rest', label: 'One recovery day advanced', delta: -1, note: '' });
+      }
+      if (action === 'stress') {
+        openCareModal(id);
+        $('stressReason').focus();
+        return;
+      }
+      if (action === 'resolve') {
+        injury.status = 'Resolved';
+        if (!isPermanent(injury)) injury.daysElapsed = injury.daysToHeal;
+        addHistory(injury, { type: 'status', label: 'Marked resolved', delta: 0, note: '' });
+      }
+      if (action === 'reopen') {
+        injury.status = injury.treated ? 'Treated' : 'Untreated';
+        if (!isPermanent(injury) && injury.daysElapsed >= injury.daysToHeal) injury.daysElapsed = Math.max(0, injury.daysToHeal - 1);
+        addHistory(injury, { type: 'status', label: 'Reopened injury', delta: 0, note: '' });
+      }
+      if (action === 'delete') {
+        state.injuries = state.injuries.filter(item => item.id !== id);
+      }
+      persist('Injury log updated.');
+    }
+
+    function encodeShare(sourceState) {
+      const json = JSON.stringify(sourceState);
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function decodeShare(encoded) {
+      const cleaned = String(encoded || '').trim().replace(/^.*#woundLedger=/, '');
+      const json = decodeURIComponent(escape(atob(cleaned)));
+      return normalizeState(JSON.parse(json));
+    }
+
+    function downloadSave() {
+      const name = (state.campaignName || connectedCampaignId || 'wound-ledger').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'wound-ledger';
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${name}-save-day-${state.campaignDay}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function makeLiveLink() {
+      const code = sanitizeCampaignId(refs.campaignCode.value || connectedCampaignId);
+      const base = window.location.href.split('#')[0].split('?')[0];
+      const link = `${base}?campaign=${encodeURIComponent(code)}`;
+      refs.shareBox.value = link;
+      refs.shareMessage.textContent = `Live campaign link generated for ${code}. Everyone using this link sees the same Firebase-backed ledger.`;
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(link).catch(() => {});
+      }
+    }
+
+    function makeShareLink() {
+      const encoded = encodeShare(state);
+      const base = window.location.href.split('#')[0];
+      const link = `${base}#woundLedger=${encoded}`;
+      refs.shareBox.value = link;
+      refs.shareMessage.textContent = 'Snapshot link generated. This is a backup copy, not live sync. Use Generate live campaign link for the party.';
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(link).catch(() => {});
+      }
+    }
+
+    function loadShare() {
+      if (blockedIfNotDm()) return;
+      try {
+        state = decodeShare(refs.shareBox.value);
+        persist('Loaded party snapshot.');
+        refs.shareMessage.textContent = 'Snapshot loaded and pushed to the live campaign.';
+        setView('boardView');
+      } catch (error) {
+        refs.shareMessage.textContent = 'Could not load that snapshot code/link. Make sure it came from this Wound Ledger version.';
+      }
+    }
+
+    function wireEvents() {
+      document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+
+      refs.connectBtn.addEventListener('click', () => connectCampaign(refs.campaignCode.value));
+      refs.campaignCode.addEventListener('keydown', event => {
+        if (event.key === 'Enter') connectCampaign(refs.campaignCode.value);
+      });
+      refs.accessMode.addEventListener('change', () => {
+        localStorage.setItem(MODE_KEY, refs.accessMode.value);
+        renderTargets();
+        renderBoard();
+        renderRoster();
+        renderAccess();
+        applyAccessMode();
+        if (refs.accessMode.value === 'player') refs.saveStatus.textContent = 'Player mode enabled. Players can update wounds and use Player view to choose one character or all characters.';
+        if (refs.accessMode.value === 'dm') refs.saveStatus.textContent = 'Owner / DM mode enabled.';
+      });
+
+      refs.playerViewTarget.addEventListener('change', () => {
+        localStorage.setItem(VIEW_KEY, refs.playerViewTarget.value || '__all');
+        renderBoard();
+        renderRoster();
+        renderAccess();
+        applyAccessMode();
+      });
+
+      refs.campaignName.addEventListener('input', () => {
+        if (blockedIfNotDm()) return;
+        state.campaignName = refs.campaignName.value;
+        persist('Campaign renamed.');
+      });
+      refs.campaignDay.addEventListener('change', () => {
+        if (blockedIfNotDm()) return;
+        state.campaignDay = Math.max(1, Number(refs.campaignDay.value) || 1);
+        persist('Campaign day set.');
+      });
+
+      $('addEntityBtn').addEventListener('click', addEntity);
+      $('cancelEntityEditBtn').addEventListener('click', () => {
+        editingEntityId = null;
+        refs.entityName.value = '';
+        refs.entityOwner.value = '';
+        refs.entityRole.value = '';
+        refs.rosterMessage.textContent = 'Roster edit canceled.';
+        render();
+      });
+      $('blankPartyBtn').addEventListener('click', () => {
+        if (blockedIfNotDm()) return;
+        const currentPcs = state.entities.filter(entity => entity.kind === 'PC').length;
+        for (let i = currentPcs + 1; i <= 6; i++) {
+          state.entities.push({ id: uid('entity'), name: `PC ${i}`, kind: 'PC', owner: '', role: 'Player character' });
+        }
+        refs.rosterMessage.textContent = 'Blank PC slots added.';
+        persist('Roster updated.');
+      });
+      $('exampleBtn').addEventListener('click', () => {
+        if (blockedIfNotDm()) return;
+        if (state.entities.length || state.injuries.length) {
+          refs.rosterMessage.textContent = 'Reset first if you want to load the example party.';
+          return;
+        }
+        state.campaignName = 'Arimat: Ash & Iron';
+        state.entities = [
+          { id: uid('entity'), name: 'Erdric', kind: 'PC', owner: 'Brenton', role: 'Whispers Bard' },
+          { id: uid('entity'), name: 'Mira Vale', kind: 'PC', owner: '', role: 'Knife hand' },
+          { id: uid('entity'), name: 'Rook', kind: 'PC', owner: '', role: 'Scout' },
+          { id: uid('entity'), name: 'Tamsin', kind: 'PC', owner: '', role: 'Sawbones' },
+          { id: uid('entity'), name: 'Old Fen', kind: 'NPC', owner: 'DM', role: 'Guide' },
+          { id: uid('entity'), name: 'Biscuit', kind: 'Pet', owner: 'Party', role: 'Mule' }
+        ];
+        state.injuries = [
+          { id: uid('injury'), entityId: state.entities[0].id, name: 'Cracked ribs', severity: 'Moderate', duration: 'Short-term', location: 'Torso', cause: 'Bludgeoning', daysToHeal: 7, daysElapsed: 0, effect: 'Disadvantage on Athletics. CON save after heavy exertion.', notes: 'Bound with linen. Laughing hurts.', treated: true, status: 'Treated', createdDay: state.campaignDay },
+          { id: uid('injury'), entityId: state.entities[5].id, name: 'Split hoof', severity: 'Minor', duration: 'Short-term', location: 'Foot', cause: 'Travel', daysToHeal: 3, daysElapsed: 0, effect: 'Travel pace reduced if used as pack animal.', notes: 'Needs dry ground and rest.', treated: false, status: 'Untreated', createdDay: state.campaignDay }
+        ];
+        persist('Example party loaded.');
+      });
+
+      refs.rosterCards.addEventListener('click', event => {
+        const button = event.target.closest('button[data-entity-action]');
+        if (!button) return;
+        const id = button.dataset.id;
+        const entity = getEntity(id);
+        const action = button.dataset.entityAction;
+        if (!entity) return;
+        if (action === 'select') {
+          selectedEntityId = id;
+          render();
+        }
+        if (action === 'edit') {
+          if (blockedIfNotDm()) return;
+          editingEntityId = id;
+          refs.entityName.value = entity.name;
+          refs.entityKind.value = entity.kind;
+          refs.entityOwner.value = entity.owner || '';
+          refs.entityRole.value = entity.role || '';
+          refs.rosterMessage.textContent = `Editing ${entity.name}. Player / owner note is an access/share note.`;
+          setView('rosterView');
+          render();
+        }
+        if (action === 'injure') {
+          if (blockedIfCannotEditEntity(id)) return;
+          selectedEntityId = id;
+          renderTargets();
+          setView('newInjuryView');
+        }
+        if (action === 'delete') {
+          if (blockedIfNotDm()) return;
+          state.entities = state.entities.filter(item => item.id !== id);
+          state.injuries = state.injuries.filter(item => item.entityId !== id);
+          if (selectedEntityId === id) selectedEntityId = null;
+          persist(`${entity.name} removed.`);
+        }
+      });
+
+      $('addInjuryBtn').addEventListener('click', addInjury);
+      $('closeCareModalBtn').addEventListener('click', closeCareModal);
+      $('applyCareBtn').addEventListener('click', applyCareToActiveInjury);
+      $('applyStressBtn').addEventListener('click', applyStressToActiveInjury);
+      ['careRestType', 'careRestDays', 'careTreatment', 'stressReason', 'stressSeverityBump'].forEach(id => {
+        const control = $(id);
+        if (control) control.addEventListener('input', updateCarePreviews);
+        if (control) control.addEventListener('change', updateCarePreviews);
+      });
+      $('careModal').addEventListener('click', event => {
+        if (event.target.id === 'careModal') closeCareModal();
+      });
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !$('careModal').classList.contains('hidden')) closeCareModal();
+      });
+      refs.injuryBoard.addEventListener('click', event => {
+        const injuryButton = event.target.closest('button[data-injury-action]');
+        if (injuryButton) handleInjuryAction(injuryButton.dataset.injuryAction, injuryButton.dataset.id);
+        const quickButton = event.target.closest('button[data-quick-injure]');
+        if (quickButton) {
+          const entityId = quickButton.dataset.quickInjure;
+          if (blockedIfCannotEditEntity(entityId)) return;
+          selectedEntityId = entityId;
+          renderTargets();
+          setView('newInjuryView');
+        }
+      });
+
+      refs.injuryTarget.addEventListener('change', applyAccessMode);
+      refs.boardFilter.addEventListener('change', renderBoard);
+      refs.searchBox.addEventListener('input', renderBoard);
+      $('advanceBtn').addEventListener('click', () => advanceDays(Math.max(1, Number(refs.advanceDays.value) || 1)));
+
+      $('downloadBtn').addEventListener('click', downloadSave);
+      $('fileInput').addEventListener('change', event => {
+        if (blockedIfNotDm()) return;
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            state = normalizeState(JSON.parse(reader.result));
+            persist('Save file loaded.');
+            refs.shareMessage.textContent = `${file.name} loaded and pushed to the live campaign.`;
+            setView('boardView');
+          } catch (error) {
+            refs.shareMessage.textContent = 'Could not load that file. It needs to be a Wound Ledger JSON save.';
+          }
+        };
+        reader.readAsText(file);
+      });
+      $('resetBtn').addEventListener('click', () => {
+        if (blockedIfNotDm()) return;
+        state = defaultState();
+        selectedEntityId = null;
+        localStorage.removeItem(STORAGE_KEY);
+        refs.jsonBox.value = '';
+        refs.shareBox.value = '';
+        persist('Reset complete.');
+      });
+      $('exportJsonBtn').addEventListener('click', () => {
+        refs.jsonBox.value = JSON.stringify(state, null, 2);
+        refs.shareMessage.textContent = 'JSON exported to the box.';
+      });
+      $('importJsonBtn').addEventListener('click', () => {
+        if (blockedIfNotDm()) return;
+        try {
+          state = normalizeState(JSON.parse(refs.jsonBox.value));
+          persist('JSON imported.');
+          setView('boardView');
+        } catch (error) {
+          refs.shareMessage.textContent = 'Could not import JSON. Make sure it is valid Wound Ledger data.';
+        }
+      });
+      $('makeLiveLinkBtn').addEventListener('click', makeLiveLink);
+      $('makeShareBtn').addEventListener('click', makeShareLink);
+      $('loadShareBtn').addEventListener('click', loadShare);
+      const saveAccessButton = $('saveAccessBtn');
+      if (saveAccessButton) saveAccessButton.addEventListener('click', saveAccessAssignments);
+      $('makeInviteTextBtn').addEventListener('click', makeInviteNotes);
+
+      ['entityName', 'entityOwner', 'entityRole'].forEach(id => $(id).addEventListener('keydown', event => {
+        if (event.key === 'Enter') addEntity();
+      }));
+    }
+
+    loadLocalBackup();
+    refs.accessMode.value = getAccessModeFromUrl() || localStorage.getItem(MODE_KEY) || 'dm';
+    const initialPlayerView = getPlayerViewFromUrl() || localStorage.getItem(VIEW_KEY) || '__all';
+    if (refs.playerViewTarget) refs.playerViewTarget.dataset.initialValue = initialPlayerView;
+    refs.campaignCode.value = getCampaignFromUrl();
+    wireEvents();
+    updateHeaderFields();
+    render();
+    connectCampaign(refs.campaignCode.value);
+  </script>
+</body>
+</html>
